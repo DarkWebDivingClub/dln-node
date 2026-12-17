@@ -54,10 +54,6 @@ async fn wallet(prefix: &str) -> (BitcoindHarness, Arc<LdkService>, Wallet) {
         ldk_storage_dir: unique_storage_dir(prefix),
         ldk_listen_addr: None,
         node_alias: None,
-        signer_transport: "embedded".to_string(),
-        signer_relay: None,
-        signer_nsec: None,
-        signer_pubkey: None,
     };
     let ldk = LdkService::start_from_config(&cfg).expect("ldk service should start");
     let w = Wallet::new(ldk.clone(), None);

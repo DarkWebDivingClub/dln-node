@@ -42,10 +42,6 @@ async fn node(b: &BitcoindHarness, prefix: &str, port: Option<u16>) -> Arc<LdkSe
         ldk_storage_dir: storage(prefix),
         ldk_listen_addr: port.map(|p| format!("127.0.0.1:{p}")),
         node_alias: None,
-        signer_transport: "embedded".to_string(),
-        signer_relay: None,
-        signer_nsec: None,
-        signer_pubkey: None,
     };
     LdkService::start_from_config(&cfg).expect("ldk starts")
 }

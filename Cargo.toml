@@ -19,10 +19,7 @@ bip321 = { git = "https://github.com/DarkWebDivingClub/bip321.git", rev = "fcd48
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-ldk-node = { git = "https://gitlab.com/flowratehq/vls-signer/ldk-node.git", tag = "v0.7.0-flowrate.1" }
-ldk-vls2-client = { git = "https://gitlab.com/flowratehq/vls-signer/vls-nostr-transport.git", tag = "v0.1.0", features = ["nostr_transport"] }
-ldk-vls2-signer = { git = "https://gitlab.com/flowratehq/vls-signer/vls-nostr-transport.git", tag = "v0.1.0" }
-lightning-signer = { git = "https://gitlab.com/flowratehq/vls-signer/validating-lightning-signer.git", tag = "v0.15.0-rc.1-flowrate.1", package = "vls-core" }
+ldk-node = "=0.7.0"
 
 [dev-dependencies]
 # The crate's own NNC client, to drive the node in tests the way a

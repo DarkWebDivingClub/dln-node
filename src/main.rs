@@ -81,10 +81,10 @@ struct BitcoindConfig {
 
 #[derive(Debug, Deserialize)]
 struct SignerConfig {
+    /// Only "none" (ldk-node's own keys, from `<data_dir>/keys_seed`).
+    /// The VLS modes "nostr" and "embedded" were removed in mission 2.0;
+    /// a remote signer returns with the DLN signer API.
     transport: String,
-    relay: Option<String>,
-    nsec: Option<String>,
-    signer_pubkey: Option<String>,
 }
 
 
@@ -327,11 +327,16 @@ async fn main() -> Result<()> {
              Lightning node and has nothing to answer with when there is none"
         )
     })?;
-    let signer_transport = config
-        .signer
-        .as_ref()
-        .map(|s| s.transport.as_str())
-        .unwrap_or("embedded");
+    if let Some(signer) = &config.signer {
+        if signer.transport != "none" {
+            anyhow::bail!(
+                "{config_path}: [signer] transport = {:?} is no longer supported. \
+                 This node signs with its own keys only: set it to \"none\" or \
+                 remove the [signer] section",
+                signer.transport
+            );
+        }
+    }
     let ldk_cfg = LdkServiceConfig {
         network: config.node.network.clone(),
         bitcoind_rpc_host: bitcoind.rpc_host.clone(),
@@ -341,10 +346,6 @@ async fn main() -> Result<()> {
         ldk_storage_dir: config.node.data_dir.clone(),
         ldk_listen_addr: Some(format!("0.0.0.0:{}", config.node.listening_port)),
         node_alias: config.node.alias.clone(),
-        signer_transport: signer_transport.to_string(),
-        signer_relay: config.signer.as_ref().and_then(|s| s.relay.clone()),
-        signer_nsec: config.signer.as_ref().and_then(|s| s.nsec.clone()),
-        signer_pubkey: config.signer.as_ref().and_then(|s| s.signer_pubkey.clone()),
     };
     // **Report, do not panic.** This is where a misconfigured node fails,
     // and the operator reading the journal gets one line rather than a

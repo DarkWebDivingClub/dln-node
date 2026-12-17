@@ -110,11 +110,7 @@ pub async fn handle(notifier: &Notifier, ldk: &Arc<LdkService>, event: &Event) {
             announce_wallet(notifier, n).await;
         }
 
-        Event::ChannelReady { channel_id, user_channel_id, counterparty_node_id, .. } => {
-            // The VLS signer needs this before anything else: CheckOutpoint
-            // and LockOutpoint, and it is not a notification.
-            ldk.notify_channel_ready(user_channel_id.0);
-
+        Event::ChannelReady { channel_id, counterparty_node_id, .. } => {
             let id = channel_id.to_string();
             let found = ldk.list_channels().into_iter().find(|c| c.id == id);
             let n = Notification::new(
