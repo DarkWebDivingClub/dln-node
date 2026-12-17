@@ -45,5 +45,7 @@ max_channel_size_sats = 10000000
 min_channel_size_sats = 20000
 auto_accept_channels  = false
 
+# The node signs with its own keys, from data_dir/keys_seed: back up
+# data_dir. "none" is the only mode; the section may be left out.
 [signer]
 transport = "none"

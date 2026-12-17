@@ -12,13 +12,13 @@ Its design goals are:
 - **Controlled:** a defined process for developing, reviewing, verifying,
   releasing, and deploying the software.
 
-It is built around [`ldk-node`] and controlled entirely through Nostr. It can
-operate without holding its own keys by delegating signing to an external
-signer, which may run inside a secure enclave.
+It is built around [`ldk-node`] and controlled entirely through Nostr. It
+takes its chain data from a Bitcoin Core RPC endpoint and exposes no HTTP or
+gRPC surface.
 
-It takes its chain data from a Bitcoin Core RPC endpoint, exposes no HTTP or
-gRPC surface, and delegates signing to an external signer that can live in
-another process — or, for tests, in-process or not at all.
+**Today it holds its own keys.** The aim is to move them out of the node,
+to an external signer that may run inside a secure enclave; see
+[Signing](#signing-and-nsc).
 
 **It implements handlers and nothing else.** Since mission 25.3 the
 protocol itself — the request pipeline, grants, rate and quota buckets,
@@ -86,7 +86,7 @@ signers.
 | --- | --- | --- |
 | **NWC** | Wallet operations | NIP-47 plus candidate extensions |
 | **NCC** | Node control | Kinds 23198 and 23199, encrypted with NIP-04 |
-| **NSC** | External signing and policy enforcement | Nostr signer transport |
+| **NSC** | External signing and policy enforcement | Not implemented yet (see [Signing](#signing-and-nsc)) |
 
 ### NWC and its extensions
 
@@ -142,30 +142,15 @@ NSC is the proposed interface between a node and an external signer. Its
 purpose is to keep raw keys outside the node and allow an independent signer
 to validate every signing request against policy.
 
-The `nostr` signer transport is the current implementation used to develop and
-test this protocol. The goal is an interoperable interface that can be
-implemented by independent nodes, signers, and secure-enclave deployments.
+**It is not implemented today.** The node signs with ldk-node's own
+`KeysManager`, seeded from `<data_dir>/keys_seed`: it holds its own keys,
+and nothing outside it validates what it signs. Back up `data_dir`.
 
-On the default paths, the node never sees raw keys. LDK's `KeysInterface` is
-backed by a signing client. Every signing operation is sent to the signer,
-which validates it against policy and may refuse it.
-
-`signer.transport` selects the signing mode:
-
-| Mode | Where keys live | Policy validation | Use |
-|---|---|---|---|
-| `nostr` | separate signer process, reached over a relay | full | production |
-| `embedded` | in-process signer, no transport | two routing-balance policies downgraded to warnings | tests |
-| `none` | the node itself, via ldk-node's own `KeysManager` | none | bring-up only |
-
-`embedded` also runs without a state persister, so signer state does not
-survive a restart.
-
-`none` bypasses the signer entirely. It exists because two nodes running
-embedded signers derive the same `node_id` and therefore cannot peer with each
-other, which makes multi-node scenarios impossible. **It is not a production
-configuration**: the node holds its own keys, and nothing validates what it
-signs.
+Earlier versions carried two VLS signer modes, `nostr` and `embedded`.
+They were removed in December 2026, together with the private dependencies
+they needed, so that `dln-node` builds from public source. An external
+signer returns through a DLN signer interface, designed for it rather than
+bolted onto one signer's API.
 
 ## Configuration
 
@@ -194,11 +179,8 @@ rpc_port = 18443
 rpc_user = "rpcuser"
 rpc_password = "rpcpass"
 
-[signer]
-transport = "nostr"                     # nostr | embedded | none
-relay = "ws://localhost:7777"           # nostr transport only
-nsec = "<node proxy nsec hex>"          # nostr transport only
-signer_pubkey = "<signer pubkey hex>"   # nostr transport only
+# [signer]
+# transport = "none"                    # optional; "none" is the only mode
 ```
 
 **`nostr.owners` is required.** It lists the public keys whose grants this
@@ -213,15 +195,20 @@ every grant it saw whatever key had signed it.
 service with no Lightning node attached — which could answer nothing
 useful, so the case is gone rather than silently degraded.
 
-`[signer]` is optional. **Omitting it selects `embedded`** — an in-process
-signer with two routing-balance policies downgraded to warnings. This mode
-is intended for testing and should not be selected implicitly in
-production.
+`[signer]` is optional, and `transport = "none"` is the only accepted
+value. A config that still names `nostr` or `embedded` stops the node at
+startup, naming the file and the key, rather than starting it with
+different keys from the ones it had.
 
 ## Building
 
+Everything it depends on is public: crates.io and GitHub. A Rust
+toolchain is all you need:
+
 ```console
-cargo build --bin dln-node
+git clone https://github.com/DarkWebDivingClub/dln-node.git
+cd dln-node
+cargo build --release --bin dln-node
 ```
 
 ## Testing
@@ -234,9 +221,6 @@ a Bitcoin Core regtest container:
 - `onchain_payment` — sends an on-chain payment and verifies it through
   Bitcoin Core
 - `hold_invoice` — tests both settlement and cancellation of a held HTLC
-
-They run with `transport = "none"`, because two nodes with embedded signers
-derive the same `node_id` and cannot peer.
 
 Scenarios for the XBT chain are in [`dln-node-knots-e2e-test`], and the exchange
 built on this node is tested in [`diamond-x-e2e-test`], which also carries the
